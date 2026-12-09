@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.env.*
+.railway/
+.DS_Store
+src/main.js
