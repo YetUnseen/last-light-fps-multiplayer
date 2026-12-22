@@ -6,7 +6,7 @@ import {WEAPONS,type RoomPlayer,type ShotHit,type Snapshot,type WeaponId} from '
 import {GameAudio} from './audio';
 import {Effects} from './effects';
 import {buildEnvironment,buildLevel,prepareLighting,type Level} from './level';
-import {newShared,probed} from './materials';
+import {newShared,probed,soldierSurface} from './materials';
 import {Post} from './post';
 import {Soldier} from './soldier';
 import {levelSurfaces,spriteTexture} from './textures';
@@ -62,7 +62,7 @@ export class Game{
 
     const track=<T extends THREE.Material>(m:T)=>{this.materials.push(m);return m},gun=(view:boolean):WeaponMaterials=>{const accent=this.map.palette.accent;return{metal:track(probed(new THREE.MeshStandardMaterial({color:0x6a7377,metalness:.62,roughness:.36,vertexColors:true}),this.shared,view)),polymer:track(probed(new THREE.MeshStandardMaterial({color:0x3a4144,metalness:.05,roughness:.55,vertexColors:true}),this.shared,view)),accent:track(probed(new THREE.MeshStandardMaterial({color:accent,metalness:.3,roughness:.4,vertexColors:true,emissive:accent,emissiveIntensity:.18}),this.shared,view)),dot:track(probed(new THREE.MeshStandardMaterial({color:0,emissive:0xff2818,emissiveIntensity:9}),this.shared,view)),glass:track(probed(new THREE.MeshStandardMaterial({color:0x7fd8ff,metalness:0,roughness:.05,transparent:true,opacity:.16,depthWrite:false}),this.shared,view))}};
     this.gunMaterials=gun(false);const viewGun=gun(true),arm=track(probed(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:.05}),this.shared,true));
-    this.soldierMaterial={red:track(probed(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.74,metalness:.08,emissive:0x5a0f0a,emissiveIntensity:.07}),this.shared)),blue:track(probed(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.74,metalness:.08,emissive:0x0a2f5a,emissiveIntensity:.07}),this.shared))};
+    this.soldierMaterial={red:track(soldierSurface(0xb0402c,this.shared)),blue:track(soldierSurface(0x2f6cb0,this.shared))};
     this.visor={red:track(new THREE.MeshBasicMaterial({color:new THREE.Color(0xff4030).multiplyScalar(2.6)})),blue:track(new THREE.MeshBasicMaterial({color:new THREE.Color(0x3aa8ff).multiplyScalar(2.6)}))};
     this.view=new ViewModel(viewGun,arm);this.viewRoot.add(this.view.root);this.camera.add(this.viewRoot);this.viewRoot.traverse(o=>o.layers.set(1));this.scene.add(this.camera);
     this.audio=new GameAudio(this.industrial);this.audio.setVolume(settings.volume);
@@ -122,6 +122,8 @@ export class Game{
   private nameTag(name:string,team:'red'|'blue'){const c=document.createElement('canvas');c.width=256;c.height=48;const g=c.getContext('2d')!;g.font='700 30px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.shadowColor='#000';g.shadowBlur=6;g.fillStyle=team==='red'?'#ff9a93':'#9bd6ff';g.fillText(name.toUpperCase(),128,24);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,depthWrite:false,fog:false,sizeAttenuation:false}));s.scale.set(.16,.03,1);s.position.y=2.12;s.renderOrder=20;return s}
 
   private spawn(me:RoomPlayer,s:Snapshot){
+    // The server remembers the last command it ran, so a freshly created game must count on from there.
+    if(s.self&&this.seq<=s.self.ack)this.seq=s.self.ack+1000;
     this.life=me.life;this.move={...(s.self?.move??newMoveState(me.position.x,me.position.z))};this.prev={x:this.move.x,y:this.move.y,z:this.move.z};this.error.set(0,0,0);this.pending=[];this.outgoing=[];this.acc=0;this.yaw=me.yaw;this.pitch=me.pitch;Object.assign(this.recoil,{pitch:0,yaw:0,toPitch:0,toYaw:0});
     this.deadAt=me.alive?0:this.time;this.weapon=me.weapon;this.view.reset(me.weapon);this.shotsInFlight=[];this.nextFire={};this.bloom=0;this.damage=0;this.hud.hurt=[];this.hud.reloadStart=-1;this.eye=eyeHeight(0);this.ads=0;
   }
@@ -178,7 +180,11 @@ export class Game{
     el.addEventListener('touchmove',e=>{for(const t of Array.from(e.changedTouches)){if(this.touchLook?.id===t.identifier){this.look((t.clientX-this.touchLook.x)*.005,(t.clientY-this.touchLook.y)*.004);this.touchLook.x=t.clientX;this.touchLook.y=t.clientY}if(this.touchMove?.id===t.identifier){this.touchMove.dx=clamp((t.clientX-this.touchMove.x)/48,-1,1);this.touchMove.dy=clamp((this.touchMove.y-t.clientY)/48,-1,1)}}},{...o,passive:true});
     for(const name of ['touchend','touchcancel'] as const)el.addEventListener(name,e=>{for(const t of Array.from(e.changedTouches)){if(this.touchLook?.id===t.identifier)this.touchLook=null;if(this.touchMove?.id===t.identifier)this.touchMove=null}},o);
   }
-  capture(){this.audio.wake();try{const r=this.renderer.domElement.requestPointerLock() as unknown as Promise<void>|undefined;r?.catch?.(()=>{})}catch{/* not available, e.g. on touch devices */}}
+  /** Asks for raw mouse input (no system acceleration) and falls back to the ordinary kind where that is missing. */
+  capture(){
+    this.audio.wake();const el=this.renderer.domElement,lock=(options?:{unadjustedMovement:boolean})=>{try{return(el.requestPointerLock as (o?:object)=>Promise<void>|undefined).call(el,options)}catch{return undefined/* not available, e.g. on touch devices */}};
+    lock({unadjustedMovement:true})?.catch?.((e:Error)=>{if(e.name==='NotSupportedError')lock()?.catch?.(()=>{})});
+  }
   /** On-screen buttons for touch devices. */
   touchButton(name:'fire'|'aim'|'jump'|'reload'|'swap',down:boolean){this.touch=true;this.audio.wake();if(name==='fire')this.fireHeld=down;else if(name==='jump')this.touchJump=down;else if(name==='aim'){if(down)this.touchAim=!this.touchAim}else if(down){if(name==='reload')this.reload();else this.select(ORDER[(ORDER.indexOf(this.weapon)+1)%5])}}
   private look(dx:number,dy:number){

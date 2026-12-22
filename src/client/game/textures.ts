@@ -61,7 +61,7 @@ function steelWall(u:number,v:number,t:Texel){
   if(band===0){r=.13;g=.3;b=.33}else if(band===1){r=.4;g=.45;b=.47}else{r=.25;g=.29;b=.31}
   const stripe=y>1.27&&y<1.42;if(stripe){const s=((x+y)*3.2%1+1)%1<.5;r=s?.82:.07;g=s?.6:.07;b=s?.1:.08}
   const steel=.42+grain*.08;r=mix(r,steel,chip*.8);g=mix(g,steel,chip*.8);b=mix(b,steel*1.02,chip*.8);
-  r=mix(r,.36,rust*.75);g=mix(g,.19,rust*.75);b=mix(b,.1,rust*.75);
+  r=mix(r,.33,rust*.7);g=mix(g,.205,rust*.7);b=mix(b,.13,rust*.7);
   const k=(.82+wear*.32+(grain-.5)*.05)*(1-gap*.8)*(1-smooth(.35,0,y)*.35)*(1-smooth(.2,0,ribs)*(band===1&&!stripe?.25:0));
   set(t,r,g,b,k);t.h=rib*.03*(band===1&&!stripe?1:0)-gap*.012+lip*.002+bolt*.008+grain*.0006-chip*.001;
   t.rough=mix(.5+wear*.2,.38,chip)+rust*.35;t.metal=mix(.12,.75,chip)*(1-rust);

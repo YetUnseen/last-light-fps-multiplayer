@@ -72,3 +72,15 @@ export function probed<T extends THREE.MeshStandardMaterial>(material:T,shared:S
   material.customProgramCacheKey=()=>view?'ll-view':'ll-probed';
   return material;
 }
+/** Soldiers: probed light plus a thin rim in the team's colour, so an outline still reads against a dark wall. */
+export function soldierSurface(color:number,shared:Shared){
+  const material=probed(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.74,metalness:.08}),shared),base=material.onBeforeCompile,rim={value:new THREE.Color(color)};
+  material.onBeforeCompile=(s,renderer)=>{
+    base.call(material,s,renderer);s.uniforms.llRim=rim;
+    s.fragmentShader='uniform vec3 llRim;\n'+insert(s.fragmentShader,'#include <lights_fragment_end>',`#include <lights_fragment_end>
+ float llEdge=1.0-saturate(dot(geometryNormal,geometryViewDir));
+ totalEmissiveRadiance+=llRim*(.05+.6*llEdge*llEdge*llEdge);`);
+  };
+  material.customProgramCacheKey=()=>'ll-soldier';
+  return material;
+}

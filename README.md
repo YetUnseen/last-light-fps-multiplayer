@@ -27,13 +27,22 @@ Keep one server replica: room state is intentionally held in the authoritative p
 
 ## Controls
 
-- **WASD** move · **Mouse** aim · **Left click** fire
-- **Shift** sprint · **Space** jump · **C / Ctrl** crouch
-- **R** reload · **1–5** switch rifle, sniper, pistol, shotgun, SMG
+- **WASD** move · **Mouse** look · **Left click** fire · **Right click** aim down sights
+- **Shift** sprint · **Space** jump, or vault a crate when moving into it · **C** crouch, or slide while sprinting (Ctrl also works, but Ctrl+W closes the tab in most browsers)
+- **R** reload · **1–5** or **mouse wheel** switch rifle, sniper, pistol, shotgun, SMG · **Q** last weapon
 - **E** plant or defuse in the Breach & Defuse mode
-- **Tab** scoreboard · **Esc** release mouse lock
+- **Tab** scoreboard · **Esc** release the mouse and open settings
 
-The room host selects Team Deathmatch, Free for All, or Breach & Defuse; chooses Ironworks or Oldtown; adjusts match limits; starts the game; and can remove players from the lobby. Mobile browsers have drag-to-move/look and a fire control, but desktop browsers are the intended competitive target.
+Settings cover mouse sensitivity, field of view, volume and graphics quality, and are saved in the browser. If the game runs slowly, choose a lower graphics quality; it can be changed during a match.
+
+The room host selects Team Deathmatch, Free for All, or Breach & Defuse; chooses Ironworks or Oldtown; adjusts match limits; starts the game; and can remove players from the lobby. Mobile browsers have drag-to-move/look and on-screen buttons, but desktop browsers are the intended competitive target.
+
+## How it fits together
+
+- `src/shared/physics.ts` — movement, collision and ray casts. The browser and the server run the same code, so the browser can move you instantly and the server still decides the result.
+- `server/index.ts` — rooms, rules and hit checks. Shots are tested against where the target was on the shooter's screen, up to 350 ms back.
+- `src/client/game/` — rendering, animation, effects and sound. Textures, models and sounds are generated in code; there are no asset files.
+- `src/client/hud.tsx` — in-match HUD and settings.
 
 ## Verification
 
@@ -42,4 +51,4 @@ npm run build
 npm run test:server
 ```
 
-The server tests exercise real WebSocket clients for room creation/joining, host assignment, speed/damage validation, weapon cadence and ammunition, reload, hit detection and elimination, respawning, reconnect identity, team assignment, and planting/defusing.
+The server tests exercise real WebSocket clients for room creation/joining, host assignment, speed/damage validation, lag compensation, weapon cadence and ammunition, reload, hit detection and elimination, respawning, reconnect identity, team assignment, and planting/defusing. The physics tests cover collisions, sliding, vaulting, ray casts, and the browser and server agreeing on movement.

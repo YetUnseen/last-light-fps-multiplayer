@@ -102,7 +102,7 @@ export function buildLevel(map:GameMap,shared:Shared,options:{textureSize:number
   }
 
   /* ---- props ---- */
-  const batch=new Batch(),glow=new Batch(),box=new RoundedBoxGeometry(1,1,1,1,.04),cyl=new THREE.CylinderGeometry(1,1,1,12),hard=new THREE.BoxGeometry(1,1,1);
+  const batch=new Batch(),glow=new Batch(),box=options.effects?new RoundedBoxGeometry(1,1,1,1,.04):new THREE.BoxGeometry(1,1,1),cyl=new THREE.CylinderGeometry(1,1,1,12),hard=new THREE.BoxGeometry(1,1,1);
   const metal=(color:number,rough=.45,metalness=.7)=>keep(probed(new THREE.MeshStandardMaterial({color,roughness:rough,metalness,vertexColors:true}),shared));
   const bright=(color:THREE.ColorRepresentation,k:number)=>{const m=keep(new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(k)}));return m};
   const q=new THREE.Quaternion(),e=new THREE.Euler(),at=(x:number,y:number,z:number,sx:number,sy:number,sz:number,rx=0,ry=0,rz=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q.setFromEuler(e.set(rx,ry,rz)),new THREE.Vector3(sx,sy,sz));
@@ -167,7 +167,7 @@ export function buildLevel(map:GameMap,shared:Shared,options:{textureSize:number
     const shaft=(color:number,strength:number)=>keep(new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{color:{value:new THREE.Color(color).multiplyScalar(strength)},time:shared.time},
       vertexShader:'varying vec2 vUv;varying vec3 vN,vV,vW;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:'varying vec2 vUv;varying vec3 vN,vV,vW;uniform vec3 color;uniform float time;void main(){float edge=pow(abs(dot(normalize(vN),normalize(vV))),1.6);float fall=smoothstep(0.,.45,vUv.y)*(.35+.65*vUv.y);float near=smoothstep(.4,2.2,distance(cameraPosition,vW));float drift=.8+.2*sin(vW.x*1.7+vW.y*2.3+time*.35)*sin(vW.z*1.9-time*.27);gl_FragColor=vec4(color*edge*fall*near*drift,1.);}'}));
-    const cool=shaft(0xaedcff,.075),warm=shaft(0xff9040,.09),day=shaft(0xdcecff,.2),parts=new Map<THREE.Material,THREE.BufferGeometry[]>([[cool,[]],[warm,[]],[day,[]]]);
+    const cool=shaft(0xaedcff,.075),warm=shaft(0xffb878,.08),day=shaft(0xdcecff,.2),parts=new Map<THREE.Material,THREE.BufferGeometry[]>([[cool,[]],[warm,[]],[day,[]]]);
     for(const c of lamped)parts.get(hash(c.gx,c.gz,21)<.3?warm:cool)!.push(cone(.35,1.65,4.1).translate(c.x,2.13,c.z));
     const d=setup.sunDir;for(const s of skylights){const g=new THREE.BoxGeometry(s.x1-s.x0,WALL_HEIGHT,s.z1-s.z0,1,1,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const drop=WALL_HEIGHT/2-p.getY(i);p.setX(i,p.getX(i)-d.x/d.y*drop);p.setZ(i,p.getZ(i)-d.z/d.y*drop)}g.translate((s.x0+s.x1)/2,WALL_HEIGHT/2,(s.z0+s.z1)/2);g.setIndex([...g.index!.array].filter((_,i)=>i<12||i>=24));parts.get(day)!.push(g.toNonIndexed() as THREE.BufferGeometry)}
     for(const [m,list] of parts){if(!list.length)continue;const mesh=new THREE.Mesh(keep(mergeGeometries(list)),m);mesh.renderOrder=5;group.add(mesh)}
